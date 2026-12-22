@@ -1,0 +1,42 @@
+﻿name: Trivy SCA Security Gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy SCA Security Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan Node.js dependencies with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          vuln-type: library
+          format: json
+          output: trivy-results.json
+          exit-code: '0'
+          hide-progress: true
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-sca-report
+          path: trivy-results.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Enforce Security Gate
+        run: python3 .github/scripts/check_trivy_gate.py trivy-results.json
